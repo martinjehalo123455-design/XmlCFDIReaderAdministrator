@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<cfdi:Emisor Rfc="MEM840706QH4" Nombre="MEMOMEDIA"/>
+<cfdi:Receptor Rfc="AEHA730918BY3" Nombre="AMERICA BERENICE ALCRETE HERNANDEZ"/>
+<empresa>
+    <empleado id="1">
+        <nombre>Alejandro García</nombre>
+        <cargo>Desarrollador</cargo>
+    </empleado>
+    <empleado id="2">
+        <nombre>María López</nombre>
+        <cargo>Diseñadora</cargo>
+    </empleado>
+    <empleado id="3">
+        <nombre>Carlos Ruiz</nombre>
+        <cargo>Analista</cargo>
+    </empleado>
+</empresa>
