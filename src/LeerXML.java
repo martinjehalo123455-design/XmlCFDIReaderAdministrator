@@ -19,6 +19,7 @@ public class LeerXML {
     private static String RUTA_ROOT_DIR = "/Users/martin/IdeaProjects/ReadXML/Proveedores/";
     private static String RUTA_TXT = "/Users/martin/IdeaProjects/ReadXML/src/xmls";
 
+    // Verifica que que el proovedor exista
     private static boolean proveedorExist(String RFCproveedor) {
         long cantidadRFCS = rfcsProveedores.size();
         for(int i=0; i<cantidadRFCS; i++){
@@ -29,6 +30,7 @@ public class LeerXML {
         return false;
     }
 
+    // Guarda el RFC de un proveedor en un arreglo global
     private static void pushProveedor(String RFCproveedor) {
         if (RFCproveedor == null || RFCproveedor == "") {
             System.out.println("RFC de proveedor vacío, agrega el RFC para poder agregarlo");
@@ -42,6 +44,7 @@ public class LeerXML {
         }
     }
 
+    // Crea un directorio nuevo con el nombre del proveedor en mayusculas
     private static void createDirectory(String nameDir) {
         nameDir.toUpperCase();
         File directorio = new File(RUTA_ROOT_DIR + nameDir);
@@ -68,6 +71,7 @@ public class LeerXML {
         }
     }
 
+    // Escribe los nombres de los xmls en un documento de texto
     private static void escribirXmlTxt(String nombreXML){
         try (FileWriter fileWriter = new FileWriter(RUTA_TXT, true);
             BufferedWriter bw = new BufferedWriter(fileWriter)) {
