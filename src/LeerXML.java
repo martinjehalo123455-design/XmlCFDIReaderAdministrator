@@ -58,7 +58,7 @@ public class LeerXML {
         directorio.mkdirs();
     }
 
-    // Recupera todos los archivos de tipo xml
+    // Recupera todos los archivos de tipo xml de la carpeta
     private static File[] filtrarArchivosXml(){
         FileFilter filtro = (file) -> file.getName().toLowerCase().endsWith(".xml");
         File directorio = new File(RUTA_DIR_XMLS);
@@ -100,11 +100,11 @@ public class LeerXML {
         }
     }
 
-    // Escribe los nombres de los xmls en un documento de texto
-    private static void escribirXmlTxt(String nombreXML){
+    // Escribe el nombre del documento xml en el documento de texto
+    private static void escribirXmlTxt(String nombreArchivoXML){
         try (FileWriter fileWriter = new FileWriter(RUTA_TXT, true);
             BufferedWriter bw = new BufferedWriter(fileWriter)) {
-            bw.write(nombreXML);
+            bw.write(nombreArchivoXML);
             bw.newLine();
         } catch (IOException e) {
             e.printStackTrace();
@@ -112,7 +112,12 @@ public class LeerXML {
     }
 
     public static void main(String[] args) {
+        // Primero carga los nombres del xml en el Hash set
+        cargarRegistrados();
+
+        // Carga los XML en
         cargarXML("/Users/martin/IdeaProjects/ReadXML/src/");
+
 //        try {
 //            // 1. Crear el factory y el builder
 //            File xmlFile = new File("/Users/martin/IdeaProjects/ReadXML/Proveedores/FA26-1477011.xml");
