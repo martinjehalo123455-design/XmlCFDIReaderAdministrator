@@ -30,4 +30,4 @@ bin/
 .DS_Store
 
 ### Archivos locales ###
-src/xmls
+src/nombres_archivos_xml
