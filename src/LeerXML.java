@@ -28,6 +28,7 @@ public class LeerXML {
 
     // Verifica que el proovedor exista (para crear carpeta)
     private static boolean proveedorExist(String RFCproveedor) {
+        loadRfcsProveedoresInHash();
         if (RFCS_PROVEEDORES_HASH.contains(RFCproveedor)) return true; return false;
     }
 
@@ -191,6 +192,7 @@ public class LeerXML {
 
                 // Se verifica si existe el RFC del proveedor que viene en el xml.
                 if (!proveedorExist(rfc_proveedor)) {
+
                     // Se agrega el RFC del proveedor en los registros del archivo de texto.
                     writeRfcProveedorInTxt(rfc_proveedor);
 
