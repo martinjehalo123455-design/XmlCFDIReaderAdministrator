@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.BufferedWriter;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
@@ -28,7 +29,6 @@ public class LeerXML {
 
     // Verifica que el proovedor exista (para crear carpeta)
     private static boolean proveedorExist(String RFCproveedor) {
-        loadRfcsProveedoresInHash();
         if (RFCS_PROVEEDORES_HASH.contains(RFCproveedor)) return true; return false;
     }
 
@@ -60,15 +60,18 @@ public class LeerXML {
         }
     }
 
-    private static void loadRfcsProveedoresInHash(){
+    private static boolean dirExist(String ruta){
         // Se transforma RUTA_RFCS_TXT en un objeto Path (ruta)
-        Path ruta_txt = Paths.get(RUTA_RFCS_TXT);
+        Path ruta_txt = Paths.get(ruta);
 
         // Verifica que la ruta del directorio exista.
-        if (!Files.exists(ruta_txt)) return;
+        if (!Files.exists(ruta_txt)) return false; return true;
+    }
 
+    private static void loadRfcsProveedoresInHash(){
         // Intenta registrar todas las lineas del texto de RFC's en el Hash (Si se arranca por primera vez el programa)
         try {
+            Path ruta_txt = Paths.get(RUTA_RFCS_TXT);
             for (String linea : Files.readAllLines(ruta_txt)) {
                 if (!linea.isBlank()) RFCS_PROVEEDORES_HASH.add(linea.trim());
             }
@@ -168,18 +171,47 @@ public class LeerXML {
         }
     }
 
+    // Incompleto: FALTA CONFIGURAR BIEN.
+    private static void copyToDirectory(String nombreArchivo) {
+        // 1. Definir rutas de origen y destino
+        Path origen = Paths.get(RUTA_DIR_ARCHIVOS_XML + nombreArchivo);
+        Path destino = Paths.get(RUTA_DIR_PROVEEDORES + nombreArchivo);
+
+        try {
+            // 2. Copiar el archivo, sobrescribiendo si existe.
+            Files.copy(origen, destino);
+            System.out.println("Archivo copiado exitosamente en " + destino);
+        } catch (IOException e) {
+            System.err.println("Error al copiar: " + e.getMessage());
+        }
+    }
+
     public static void main(String[] args) {
         try {
-            // Carga todos los archivos XML de la carpeta RUTA_DIR_ARCHIVOS_XML en arreglo global ARCHIVOSXML.
-            ARCHIVOSXML = getXmlFilesFromDirectory();
+            if (dirExist(RUTA_DIR_ARCHIVOS_XML)) {
+                // Carga todos los archivos XML de la carpeta RUTA_DIR_ARCHIVOS_XML en arreglo global ARCHIVOSXML.
+                ARCHIVOSXML = getXmlFilesFromDirectory();
+            } else {
+                System.out.print("No se encuentra el directorio: " + RUTA_DIR_ARCHIVOS_XML);
+            }
 
-            // Escribe los nombres de cada archivo XML en el archivo de texto RUTA_RFCS_TXT y los carga en el Hash global NOMBRES_ARCHIVOS_XML_HASH.
-            writeXmlFileNamesInTxt();
+            if (dirExist(RUTA_RFCS_TXT)){
+                // Carga los XML del archivo de texto RUTA_RFCS_TXT en el Hash global RFCS_PROVEEDORES_HASH.
+                loadRfcsProveedoresInHash();
+
+                // Escribe los nombres de cada archivo XML en el archivo de texto RUTA_RFCS_TXT y los carga en el Hash global NOMBRES_ARCHIVOS_XML_HASH.
+                writeXmlFileNamesInTxt();
+            } else {
+                System.out.print("No se encuentra el directorio: " + RUTA_RFCS_TXT);
+            }
 
             // Hace el recorrido por cada archivo XML del arreglo global ARCHIVOSXML.
             for (File xml : ARCHIVOSXML) {
                 // Se obtiene el documento xml con la configuración listo para leerse.
                 Document doc = getLectorXmlDocument(xml);
+
+                // Se obtiene el nombre del archivo.
+                String nombreArchivoXml = xml.getName();
 
                 // Si no se obtiene ningun archivo es porque el xml está roto, en este caso se indica que continue para que no rompa el proceso.
                 if (doc == null) continue;
@@ -191,8 +223,9 @@ public class LeerXML {
                 if (rfc_proveedor == null || rfc_proveedor.isBlank()) continue;
 
                 // Se verifica si existe el RFC del proveedor que viene en el xml.
-                if (!proveedorExist(rfc_proveedor)) {
-
+                if (proveedorExist(rfc_proveedor)) {
+                    copyToDirectory(xml.getName());
+                } else {
                     // Se agrega el RFC del proveedor en los registros del archivo de texto.
                     writeRfcProveedorInTxt(rfc_proveedor);
 
