@@ -33,3 +33,4 @@ bin/
 src/nombres_archivos_xml
 src/rfcs_proveedores
 .xml
+/Proveedores
