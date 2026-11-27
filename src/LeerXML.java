@@ -18,12 +18,14 @@ import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
 public class LeerXML {
-    private static File[] ARCHIVOSXML = null;
     private static ArrayList<String> UUIDS_LIST = new ArrayList<>();
-    private static String RUTA_DIR_PROVEEDORES = "/Users/martin/IdeaProjects/ReadXML/Proveedores/";
-    private static String RUTA_NOMBRES_ARCHIVOS_XML_TXT = "/Users/martin/IdeaProjects/ReadXML/src/nombres_archivos_xml";
-    private static String RUTA_RFCS_TXT = "/Users/martin/IdeaProjects/ReadXML/src/rfcs_proveedores";
-    private static String RUTA_DIR_ARCHIVOS_XML = "/Users/martin/IdeaProjects/ReadXML/src/";
+    private static File[] ARCHIVOSXML = null;
+
+    private static String RUTA_DIR_ARCHIVOS_XML = "/Users/martin/IdeaProjects/ReadXML/XMLS/";
+    private static String RUTA_DIR_PROVEEDORES = "/Users/martin/IdeaProjects/ReadXML/proveedores/";
+    private static String RUTA_NOMBRES_ARCHIVOS_XML_TXT = "/Users/martin/IdeaProjects/ReadXML/registros_txt/nombres_archivos_xml";
+    private static String RUTA_RFCS_PROVEEDORES_TXT = "/Users/martin/IdeaProjects/ReadXML/registros_txt/rfcs_proveedores";
+
     private static final Set<String> NOMBRES_ARCHIVOS_XML_HASH = new HashSet<>();
     private static final Set<String> RFCS_PROVEEDORES_HASH = new HashSet<>();
 
@@ -34,7 +36,7 @@ public class LeerXML {
 
     // Verifica si el nombre del archivo existe (para saber si el archivo es nuevo).
     private static boolean isThisNewFile(String nombreArchivoXML){
-        if (NOMBRES_ARCHIVOS_XML_HASH.contains(nombreArchivoXML)) return true; return false;
+        if (!NOMBRES_ARCHIVOS_XML_HASH.contains(nombreArchivoXML)) return true; return false;
     }
 
     // Guarda el RFC de un proveedor en un arreglo global
@@ -78,9 +80,11 @@ public class LeerXML {
     private static void loadRfcsProveedoresInHash(){
         // Intenta registrar todas las lineas del texto de RFC's en el Hash (Si se arranca por primera vez el programa)
         try {
-            Path ruta_txt = Paths.get(RUTA_RFCS_TXT);
+            Path ruta_txt = Paths.get(RUTA_RFCS_PROVEEDORES_TXT);
+            System.out.println("RFCs de proveedores registrados en texto:");
             for (String linea : Files.readAllLines(ruta_txt)) {
                 if (!linea.isBlank()) RFCS_PROVEEDORES_HASH.add(linea.trim());
+                System.out.println("    * " + linea);
             }
         } catch (IOException e) {
             e.printStackTrace();
@@ -92,8 +96,10 @@ public class LeerXML {
         // Intenta registrar todas las lineas del texto de RFC's en el Hash (Si se arranca por primera vez el programa)
         try {
             Path ruta_txt_nombres_archivos_xml = Paths.get(RUTA_NOMBRES_ARCHIVOS_XML_TXT);
+            System.out.println("Nombres de archivos registrados en Texto:");
             for (String linea : Files.readAllLines(ruta_txt_nombres_archivos_xml)) {
                 if (!linea.isBlank()) NOMBRES_ARCHIVOS_XML_HASH.add(linea.trim());
+                System.out.println("    * " + linea);
             }
         } catch (IOException e) {
             e.printStackTrace();
@@ -104,7 +110,7 @@ public class LeerXML {
     private static void writeRfcProveedorInTxt(String rfc_parameter) {
         // add() devuelve false si ya existía
         if (RFCS_PROVEEDORES_HASH.add(rfc_parameter)) {
-            try (FileWriter fileWriter = new FileWriter(RUTA_RFCS_TXT, true);
+            try (FileWriter fileWriter = new FileWriter(RUTA_RFCS_PROVEEDORES_TXT, true);
                  BufferedWriter bw = new BufferedWriter(fileWriter)) {
                 bw.write(rfc_parameter);
                 bw.newLine();
@@ -199,6 +205,7 @@ public class LeerXML {
                 ARCHIVOSXML = getXmlFilesFromDirectory();
             } else {
                 System.out.print("No se encuentra el directorio: " + RUTA_DIR_ARCHIVOS_XML);
+                return;
             }
 
             if (dirExist(RUTA_NOMBRES_ARCHIVOS_XML_TXT)) {
@@ -206,13 +213,15 @@ public class LeerXML {
                 loadFileXmlNamesInHash();
             } else {
                 System.out.print("No se encuentra el directorio: " + RUTA_DIR_ARCHIVOS_XML);
+                return;
             }
 
-            if (dirExist(RUTA_RFCS_TXT)) {
+            if (dirExist(RUTA_RFCS_PROVEEDORES_TXT)) {
                 // Carga los XML del archivo de texto RUTA_RFCS_TXT en el Hash global RFCS_PROVEEDORES_HASH.
                 loadRfcsProveedoresInHash();
             } else {
-                System.out.print("No se encuentra el directorio: " + RUTA_RFCS_TXT);
+                System.out.print("No se encuentra el directorio: " + RUTA_RFCS_PROVEEDORES_TXT);
+                return;
             }
 
             // Hace el recorrido por cada archivo XML del arreglo global ARCHIVOSXML.
