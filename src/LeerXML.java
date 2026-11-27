@@ -27,9 +27,14 @@ public class LeerXML {
     private static final Set<String> NOMBRES_ARCHIVOS_XML_HASH = new HashSet<>();
     private static final Set<String> RFCS_PROVEEDORES_HASH = new HashSet<>();
 
-    // Verifica que el proovedor exista (para crear carpeta)
+    // Verifica que el proovedor exista (para crear carpeta).
     private static boolean proveedorExist(String RFCproveedor) {
         if (RFCS_PROVEEDORES_HASH.contains(RFCproveedor)) return true; return false;
+    }
+
+    // Verifica si el nombre del archivo existe (para saber si el archivo es nuevo).
+    private static boolean isThisNewFile(String nombreArchivoXML){
+        if (NOMBRES_ARCHIVOS_XML_HASH.contains(nombreArchivoXML)) return true; return false;
     }
 
     // Guarda el RFC de un proveedor en un arreglo global
@@ -60,14 +65,16 @@ public class LeerXML {
         }
     }
 
+    // Arroja True si el directorio existe, de lo contrario arroja False.
     private static boolean dirExist(String ruta){
         // Se transforma RUTA_RFCS_TXT en un objeto Path (ruta)
         Path ruta_txt = Paths.get(ruta);
 
         // Verifica que la ruta del directorio exista.
-        if (!Files.exists(ruta_txt)) return false; return true;
+        if (Files.exists(ruta_txt)) return true; return false;
     }
 
+    // Carga los RFCs en un Hash.
     private static void loadRfcsProveedoresInHash(){
         // Intenta registrar todas las lineas del texto de RFC's en el Hash (Si se arranca por primera vez el programa)
         try {
@@ -80,8 +87,21 @@ public class LeerXML {
         }
     }
 
+    // Carga los Nombres de los archivos XML del archivo de texto en el Hash.
+    private static void loadFileXmlNamesInHash(){
+        // Intenta registrar todas las lineas del texto de RFC's en el Hash (Si se arranca por primera vez el programa)
+        try {
+            Path ruta_txt_nombres_archivos_xml = Paths.get(RUTA_NOMBRES_ARCHIVOS_XML_TXT);
+            for (String linea : Files.readAllLines(ruta_txt_nombres_archivos_xml)) {
+                if (!linea.isBlank()) NOMBRES_ARCHIVOS_XML_HASH.add(linea.trim());
+            }
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    // Escribe el rfc del proveedor en un archivo de texto.
     private static void writeRfcProveedorInTxt(String rfc_parameter) {
-        // Intenta escribir el RFC dentro del documento de texto
         // add() devuelve false si ya existía
         if (RFCS_PROVEEDORES_HASH.add(rfc_parameter)) {
             try (FileWriter fileWriter = new FileWriter(RUTA_RFCS_TXT, true);
@@ -96,35 +116,18 @@ public class LeerXML {
         }
     }
 
-    // Guarda los archivos XML del directorio en el archivo de texto
-    private static void writeXmlFileNamesInTxt () {
-        // Se transforma RUTA_RFCS_TXT en un objeto Path (ruta)
-        Path ruta_txt = Paths.get(RUTA_NOMBRES_ARCHIVOS_XML_TXT);
-
-        // Verifica que la ruta del directorio exista
-        if (!Files.exists(ruta_txt)) {
-            System.out.println("No se encontró la ruta especificada: " + RUTA_RFCS_TXT);
-            return;
-        }
-
-        // Intenta registrar todas las lineas del texto en el Hash (Si se arranca por primera vez el programa)
-        try {
-            for (String linea : Files.readAllLines(ruta_txt)) {
-                if (!linea.isBlank()) NOMBRES_ARCHIVOS_XML_HASH.add(linea.trim());
-            }
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-
-        // Escribe el nombre de cada archivo xml de la ruta dentro del archivo de texto
+    // Guarda los archivos XML del directorio en el archivo de texto.
+    private static void writeXmlFileNameInTxt () {
+        // Escribe el nombre de cada archivo xml de la ruta dentro del archivo de texto.
         if (ARCHIVOSXML != null) {
             for (File archivo : ARCHIVOSXML) {
-                if (NOMBRES_ARCHIVOS_XML_HASH.add(archivo.getName())) {   // add() devuelve false si ya existía
+                // add() devuelve false si ya existía.
+                if (NOMBRES_ARCHIVOS_XML_HASH.add(archivo.getName())) {
                     try (FileWriter fileWriter = new FileWriter(RUTA_NOMBRES_ARCHIVOS_XML_TXT, true);
                          BufferedWriter bw = new BufferedWriter(fileWriter)) {
                         bw.write(archivo.getName());
                         bw.newLine();
-                        System.out.println("* Nuevo: " + archivo.getName());
+                        System.out.println("* Nuevo archivo encontrado: " + archivo.getName());
                         System.out.println(NOMBRES_ARCHIVOS_XML_HASH);
                     } catch (IOException e) {
                         e.printStackTrace();
@@ -134,6 +137,7 @@ public class LeerXML {
         }
     }
 
+    // Devuelve el RFC del emisor del xml a partir de un cocumento xml dado.
     private static String getEmisorRfc(Document doc){
         NodeList emisorNodes = doc.getElementsByTagName("cfdi:Emisor");
         if (emisorNodes.getLength() > 0) {
@@ -144,6 +148,7 @@ public class LeerXML {
         return null;
     }
 
+    // Devuelve el Nombre del emisor del xml a partir de un cocumento xml dado.
     private static String getEmisorName(Document doc){
         NodeList emisorNodes = doc.getElementsByTagName("cfdi:Emisor");
         if (emisorNodes.getLength() > 0) {
@@ -154,6 +159,7 @@ public class LeerXML {
         return null;
     }
 
+    // Crea un documento xml listo para leerse y lo devuelve.
     private static Document getLectorXmlDocument(File xmlFile) {
         try{
             DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
@@ -172,10 +178,10 @@ public class LeerXML {
     }
 
     // Incompleto: FALTA CONFIGURAR BIEN.
-    private static void copyToDirectory(String nombreArchivo) {
+    private static void copyToDirectory(String nombreProveedor, String nombreArchivo) {
         // 1. Definir rutas de origen y destino
         Path origen = Paths.get(RUTA_DIR_ARCHIVOS_XML + nombreArchivo);
-        Path destino = Paths.get(RUTA_DIR_PROVEEDORES + nombreArchivo);
+        Path destino = Paths.get(RUTA_DIR_PROVEEDORES + nombreProveedor + "/" +  nombreArchivo);
 
         try {
             // 2. Copiar el archivo, sobrescribiendo si existe.
@@ -195,50 +201,51 @@ public class LeerXML {
                 System.out.print("No se encuentra el directorio: " + RUTA_DIR_ARCHIVOS_XML);
             }
 
-            if (dirExist(RUTA_RFCS_TXT)){
+            if (dirExist(RUTA_NOMBRES_ARCHIVOS_XML_TXT)) {
+                // Carga todos los archivos XML de la carpeta RUTA_DIR_ARCHIVOS_XML en arreglo global ARCHIVOSXML.
+                loadFileXmlNamesInHash();
+            } else {
+                System.out.print("No se encuentra el directorio: " + RUTA_DIR_ARCHIVOS_XML);
+            }
+
+            if (dirExist(RUTA_RFCS_TXT)) {
                 // Carga los XML del archivo de texto RUTA_RFCS_TXT en el Hash global RFCS_PROVEEDORES_HASH.
                 loadRfcsProveedoresInHash();
-
-                // Escribe los nombres de cada archivo XML en el archivo de texto RUTA_RFCS_TXT y los carga en el Hash global NOMBRES_ARCHIVOS_XML_HASH.
-                writeXmlFileNamesInTxt();
             } else {
                 System.out.print("No se encuentra el directorio: " + RUTA_RFCS_TXT);
             }
 
             // Hace el recorrido por cada archivo XML del arreglo global ARCHIVOSXML.
             for (File xml : ARCHIVOSXML) {
-                // Se obtiene el documento xml con la configuración listo para leerse.
-                Document doc = getLectorXmlDocument(xml);
-
                 // Se obtiene el nombre del archivo.
                 String nombreArchivoXml = xml.getName();
 
-                // Si no se obtiene ningun archivo es porque el xml está roto, en este caso se indica que continue para que no rompa el proceso.
-                if (doc == null) continue;
+                if (isThisNewFile(nombreArchivoXml)){
+                    writeXmlFileNameInTxt();    // Escribe el nombre del archivo XML en el archivo de texto RUTA_RFCS_TXT.
+                    loadFileXmlNamesInHash();   // Carga en el Hash los nombres de los archivos xml que están en el archivo de texto.
 
-                // Se obtiene el RFC del proveedor en el xml para verificar si existe.
-                String rfc_proveedor = getEmisorRfc(doc);
+                    Document doc = getLectorXmlDocument(xml);   // Se obtiene el documento xml con la configuración listo para leerse.
+                    if (doc == null) continue;                  // Si no se obtiene ningun archivo es porque el xml está roto, en este caso se indica que continue para que no rompa el proceso.
 
-                // Se indica que continue para que no rompa el proceso en caso de que no obtenga ningun RFC.
-                if (rfc_proveedor == null || rfc_proveedor.isBlank()) continue;
+                    String rfc_proveedor = getEmisorRfc(doc);                        // Se obtiene el RFC del proveedor en el xml para verificar si existe.
+                    if (rfc_proveedor == null || rfc_proveedor.isBlank()) continue;  // Se indica que continue para que no rompa el proceso en caso de que no obtenga ningun RFC.
 
-                // Se verifica si existe el RFC del proveedor que viene en el xml.
-                if (proveedorExist(rfc_proveedor)) {
-                    copyToDirectory(xml.getName());
-                } else {
-                    // Se agrega el RFC del proveedor en los registros del archivo de texto.
-                    writeRfcProveedorInTxt(rfc_proveedor);
+                    // Se verifica si existe el RFC del proveedor que viene en el xml.
+                    if (proveedorExist(rfc_proveedor)) {
+                        String nombreProveedor = getEmisorName(doc);    // Se obtiene el nombre del proveedor para crear su carpeta.
+                        copyToDirectory(nombreProveedor, nombreArchivoXml);
+                    } else {
+                        writeRfcProveedorInTxt(rfc_proveedor);          // Se agrega el RFC del proveedor en los registros del archivo de texto.
+                        loadRfcsProveedoresInHash();                    // Carga los XML del archivo de texto RUTA_RFCS_TXT en el Hash global RFCS_PROVEEDORES_HASH.
+                        String nombreProveedor = getEmisorName(doc);    // Se obtiene el nombre del proveedor para crear su carpeta.
+                        createNewProveedorDirectory(nombreProveedor);   // Se crea la carpeta con nombre del proveedor.
+                        copyToDirectory(nombreProveedor, nombreArchivoXml);              // Se copia al directorio correspondiente.
 
-                    // Se obtiene el nombre del proveedor para crear su carpeta.
-                    String nombreProveedor = getEmisorName(doc);
-
-                    // Se crea la carpeta con nombre del proveedor.
-                    createNewProveedorDirectory(nombreProveedor);
-
-                    // Imprime el RFC y Nombre del emisor del xml (Proveedor).
-                    System.out.println("* NUEVO PROVEEDOR REGISTRADO EN CARPETA:");
-                    System.out.println("    * RFC: " + rfc_proveedor);
-                    System.out.println("    * Nombre: " + nombreProveedor);
+                        // Finalmente imprime el RFC y Nombre del emisor del xml (Proveedor).
+                        System.out.println("* NUEVO PROVEEDOR REGISTRADO EN CARPETA:");
+                        System.out.println("    * RFC: " + rfc_proveedor);
+                        System.out.println("    * Nombre: " + nombreProveedor);
+                    }
                 }
             }
 
