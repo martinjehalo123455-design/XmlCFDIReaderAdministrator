@@ -32,5 +32,4 @@ bin/
 ### Archivos locales ###
 src/nombres_archivos_xml
 src/rfcs_proveedores
-.xml
 /Proveedores
