@@ -30,6 +30,6 @@ bin/
 .DS_Store
 
 ### Archivos locales ###
-src/nombres_archivos_xml
-src/rfcs_proveedores
-/Proveedores
+registros_txt/nombres_archivos_xml
+registros_txt/rfcs_proveedores
+/proveedores
