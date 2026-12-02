@@ -160,19 +160,10 @@ public class LeerXML {
     }
 
     // Devuelve el Nombre del emisor del xml a partir de un cocumento xml dado.
-    private static String getEmisorName(Document doc){
+    private static String getEmisorName(Document doc) {
         NodeList emisorNodes = doc.getElementsByTagName("cfdi:Emisor");
-        if (emisorNodes.getLength() > 0) {
-            Element emisor = (Element) emisorNodes.item(0);
-            String nombreProveedor = emisor.getAttribute("Nombre");
-
-            // Se limpia antes de devolverlo.
-            String nombreProveedorLimpio = getCleanProveedorName(nombreProveedor);
-            if (nombreProveedor != null ) {
-                return nombreProveedorLimpio;
-            }
-        }
-        return null;
+        Element emisor = (Element) emisorNodes.item(0);
+        return getCleanProveedorName(emisor.getAttribute("Nombre"));
     }
 
     private static String getNameXmlFile(File archivoXml){
