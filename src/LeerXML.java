@@ -60,7 +60,7 @@ public class LeerXML {
 
     // Busca, filtra y devuelve todos los archivos de tipo xml de la carpeta
     private static File[] getXmlFilesFromDirectory(){
-        FileFilter filtro = (file) -> file.getName().toLowerCase().endsWith(".xml");
+        FileFilter filtro = (file) -> file.isFile() && file.getName().toLowerCase().endsWith(".xml");
         File directorio = new File(RUTA_DIR_ARCHIVOS_XML);
 
         if (!directorio.isDirectory()) {
