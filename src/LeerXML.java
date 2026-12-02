@@ -136,7 +136,7 @@ public class LeerXML {
         if (emisorNodes.getLength() > 0) {
             Element emisor = (Element) emisorNodes.item(0);
             String RFCproveedor = emisor.getAttribute("Rfc");
-            if (RFCproveedor != null){
+            if (!RFCproveedor.isBlank()){
                 System.out.println("RFC: " + RFCproveedor);
                 return RFCproveedor;
             }
@@ -298,6 +298,8 @@ public class LeerXML {
                 if (rfc_proveedor == null) continue;     // Se indica que continue para que no rompa el proceso en caso de que no obtenga ningun RFC.
 
                 String nombreProveedor = getEmisorName(doc);                    // Se obtiene el nombre del proveedor para crear su carpeta.
+                if (nombreProveedor == null) continue;
+
                 writeRfcProveedorInTxt(rfc_proveedor);                          // Se agrega el RFC del proveedor en los registros del archivo de texto.
                 createNewProveedorDirectory(nombreProveedor);                   // Se crea la carpeta con nombre del proveedor.
                 copyXmlToDirectory(nombreProveedor, nombreArchivoXml);          // Se copia el XML al directorio correspondiente.
