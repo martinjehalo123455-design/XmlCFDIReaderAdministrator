@@ -75,13 +75,18 @@ public class LeerXML {
     private static Document getLectorXmlDocument(File xmlFile) {
         try{
             DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-            DocumentBuilder builder = factory.newDocumentBuilder();
-            factory.setNamespaceAware(true);
 
-            // 2. Parsear el archivo XML
+            // Bloquea DOCTYPE (los CFDI no lo usan).
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+
+            DocumentBuilder builder = factory.newDocumentBuilder();
+
+            // Evita el mensaje duplicado "[Fatal Error]".
+            builder.setErrorHandler(null);
+
+            // Parsear el archivo XML
             Document doc = builder.parse(xmlFile);
             doc.getDocumentElement().normalize();
-
             return doc;
         } catch (Exception e) {
             System.out.println("No se pudo leer el XML: " + xmlFile.getName() + " -> " + e.getMessage());
