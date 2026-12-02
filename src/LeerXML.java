@@ -140,7 +140,7 @@ public class LeerXML {
     }
 
     // Devuelve el String del nombre del proveedor sin caracteres raros.
-    private static String cleanProveedorName(String nombreProveedor) {
+    private static String getCleanProveedorName(String nombreProveedor) {
         if (nombreProveedor == null) return null;
 
         String nombreLimpio = nombreProveedor
@@ -162,7 +162,7 @@ public class LeerXML {
             String nombreProveedor = emisor.getAttribute("Nombre");
 
             // Se limpia antes de devolverlo.
-            String nombreProveedorLimpio = cleanProveedorName(nombreProveedor);
+            String nombreProveedorLimpio = getCleanProveedorName(nombreProveedor);
             if (nombreProveedor != null ) {
                 return nombreProveedorLimpio;
             }
@@ -293,8 +293,6 @@ public class LeerXML {
                 if (rfc_proveedor == null) continue;     // Se indica que continue para que no rompa el proceso en caso de que no obtenga ningun RFC.
 
                 String nombreProveedor = getEmisorName(doc);                    // Se obtiene el nombre del proveedor para crear su carpeta.
-                String rutaXmlDestino = RUTA_DIR_PROVEEDORES + "/" + nombreProveedor + "/" + nombreArchivoXml;
-
                 writeRfcProveedorInTxt(rfc_proveedor);                          // Se agrega el RFC del proveedor en los registros del archivo de texto.
                 createNewProveedorDirectory(nombreProveedor);                   // Se crea la carpeta con nombre del proveedor.
                 copyXmlToDirectory(nombreProveedor, nombreArchivoXml);          // Se copia el XML al directorio correspondiente.
