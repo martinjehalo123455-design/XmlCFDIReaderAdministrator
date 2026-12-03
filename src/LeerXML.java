@@ -116,12 +116,18 @@ public class LeerXML {
         }
     }
 
+    private static boolean endsWithNewLine(String ruta) throws IOException {
+        byte[] contenido = Files.readAllBytes(Paths.get(ruta));
+        return contenido.length == 0 || contenido[contenido.length - 1] == '\n';
+    }
+
     // Escribe el rfc del proveedor en un archivo de texto.
     private static void writeRfcProveedorInTxt(String rfc_parameter) {
         // add() devuelve false si ya existía
         if (RFCS_PROVEEDORES_HASH.add(rfc_parameter)) {
             try (FileWriter fileWriter = new FileWriter(RUTA_RFCS_PROVEEDORES_TXT, true);
                  BufferedWriter bw = new BufferedWriter(fileWriter)) {
+                if (!endsWithNewLine(RUTA_RFCS_PROVEEDORES_TXT)) bw.newLine();
                 bw.write(rfc_parameter);
                 bw.newLine();
             } catch (IOException e) {
