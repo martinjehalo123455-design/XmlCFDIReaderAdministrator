@@ -11,6 +11,7 @@ import java.nio.file.WatchEvent;
 import java.nio.file.WatchKey;
 import java.nio.file.WatchService;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -255,19 +256,23 @@ public class LeerXML {
             while (true) {
                 WatchKey key = watcher.take();                              // Se bloquea hasta que ocurra un evento.
 
+                // Se juntan los nombres de los XML del lote en un Set para que el XML y su PDF no lo procesen dos veces.
+                Set<String> nombresXmlPendientes = new LinkedHashSet<>();
                 for (WatchEvent<?> evento : key.pollEvents()) {
                     if (evento.kind() == StandardWatchEventKinds.OVERFLOW) continue;
 
                     String nombre = evento.context().toString();
                     // Si llega el PDF después del XML, se vuelve a procesar el XML para copiar el PDF.
                     String nombreXml = nombre.replaceAll("(?i)\\.pdf$", ".xml");
-                    if (!nombreXml.toLowerCase().endsWith(".xml")) continue;
+                    if (nombreXml.toLowerCase().endsWith(".xml")) nombresXmlPendientes.add(nombreXml);
+                }
 
-                    File xml = directorio.resolve(nombreXml).toFile();
-                    if (!xml.isFile()) continue;
-
-                    Thread.sleep(1000);                                     // Da tiempo a que el archivo termine de copiarse.
-                    processXmlFile(xml);
+                if (!nombresXmlPendientes.isEmpty()) {
+                    Thread.sleep(1000);                                     // Da tiempo a que los archivos terminen de copiarse.
+                    for (String nombreXml : nombresXmlPendientes) {
+                        File xml = directorio.resolve(nombreXml).toFile();
+                        if (xml.isFile()) processXmlFile(xml);
+                    }
                 }
 
                 if (!key.reset()) {
