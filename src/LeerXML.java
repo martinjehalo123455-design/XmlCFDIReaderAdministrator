@@ -6,7 +6,10 @@ import java.io.IOException;
 import java.io.BufferedWriter;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.ArrayList;
+import java.nio.file.StandardWatchEventKinds;
+import java.nio.file.WatchEvent;
+import java.nio.file.WatchKey;
+import java.nio.file.WatchService;
 import java.util.HashSet;
 import java.util.Set;
 import javax.xml.parsers.DocumentBuilder;
@@ -97,6 +100,7 @@ public class LeerXML {
             for (String linea : Files.readAllLines(ruta_txt)) {
                 if (!linea.isBlank()) RFCS_PROVEEDORES_HASH.add(linea.trim());
             }
+
         } catch (IOException e) {
             e.printStackTrace();
         }
@@ -159,9 +163,7 @@ public class LeerXML {
         return getCleanProveedorName(emisor.getAttribute("Nombre"));
     }
 
-    private static String getNameXmlFile(File archivoXml){
-        return archivoXml.getName();
-    }
+    private static String getNameXmlFile(File archivoXml){ return archivoXml.getName();}
 
     private static String getNamePdfFile(File archivoXml){
         String nombreArchivoPdf = archivoXml.getName().replaceAll("(?i)\\.xml$", ".pdf");
@@ -221,6 +223,61 @@ public class LeerXML {
         }
     }
 
+    // Procesa un XML: registra el RFC, crea la carpeta del proveedor y copia el XML y el PDF.
+    private static void processXmlFile(File xml) {
+        String nombreArchivoXml = getNameXmlFile(xml);
+        String nombreArchivoPdf = getNamePdfFile(xml);
+
+        // Se lee el xml para obtener el RFC y el nombre del proveedor.
+        Document doc = getLectorXmlDocument(xml);                           // Se obtiene el documento xml con la configuración listo para leerse.
+        if (doc == null) return;                                            // Si no se obtiene ningun archivo es porque el xml está roto, en este caso se sale para que no rompa el proceso.
+
+        String rfc_proveedor = getEmisorRfc(doc);                           // Se obtiene el RFC del proveedor en el xml para verificar si existe.
+        if (rfc_proveedor == null) return;                                  // Se sale para que no rompa el proceso en caso de que no obtenga ningun RFC.
+
+        String nombreProveedor = getEmisorName(doc);                        // Se obtiene el nombre del proveedor para crear su carpeta.
+        if (nombreProveedor == null) return;
+
+        writeRfcProveedorInTxt(rfc_proveedor);                              // Se agrega el RFC del proveedor en los registros del archivo de texto.
+        createNewProveedorDirectory(nombreProveedor);                       // Se crea la carpeta con nombre del proveedor.
+        copyXmlToDirectory(nombreProveedor, nombreArchivoXml);              // Se copia el XML al directorio correspondiente.
+        copyPdfToDirectory(nombreProveedor, nombreArchivoPdf);              // Se copia el PDF al directorio correspondiente.
+    }
+
+    // Vigila la carpeta de XML y procesa cada archivo nuevo que se agregue.
+    private static void watchXmlDirectory() throws IOException, InterruptedException {
+        Path directorio = Paths.get(RUTA_DIR_ARCHIVOS_XML);
+
+        try (WatchService watcher = directorio.getFileSystem().newWatchService()) {
+            directorio.register(watcher, StandardWatchEventKinds.ENTRY_CREATE);
+            System.out.println("Vigilando la carpeta: " + RUTA_DIR_ARCHIVOS_XML);
+
+            while (true) {
+                WatchKey key = watcher.take();                              // Se bloquea hasta que ocurra un evento.
+
+                for (WatchEvent<?> evento : key.pollEvents()) {
+                    if (evento.kind() == StandardWatchEventKinds.OVERFLOW) continue;
+
+                    String nombre = evento.context().toString();
+                    // Si llega el PDF después del XML, se vuelve a procesar el XML para copiar el PDF.
+                    String nombreXml = nombre.replaceAll("(?i)\\.pdf$", ".xml");
+                    if (!nombreXml.toLowerCase().endsWith(".xml")) continue;
+
+                    File xml = directorio.resolve(nombreXml).toFile();
+                    if (!xml.isFile()) continue;
+
+                    Thread.sleep(1000);                                     // Da tiempo a que el archivo termine de copiarse.
+                    processXmlFile(xml);
+                }
+
+                if (!key.reset()) {
+                    System.out.println("La carpeta ya no es accesible: " + RUTA_DIR_ARCHIVOS_XML);
+                    break;
+                }
+            }
+        }
+    }
+
     public static void main(String[] args) {
         try {
             // VALIDACIÓN DE RUTAS Y CARPETAS
@@ -255,24 +312,11 @@ public class LeerXML {
             // COMIENZA PROCESO PRINCIPAL.
             // Hace el recorrido por cada archivo XML del arreglo global ARCHIVOSXML.
             for (File xml : ARCHIVOSXML) {
-                String nombreArchivoXml = getNameXmlFile(xml);
-                String nombreArchivoPdf = getNamePdfFile(xml);
-
-                // Se lee el xml para obtener el RFC y el nombre del proveedor.
-                Document doc = getLectorXmlDocument(xml);                           // Se obtiene el documento xml con la configuración listo para leerse.
-                if (doc == null) continue;                                        // Si no se obtiene ningun archivo es porque el xml está roto, en este caso se indica que continue para que no rompa el proceso.
-
-                String rfc_proveedor = getEmisorRfc(doc);                           // Se obtiene el RFC del proveedor en el xml para verificar si existe.
-                if (rfc_proveedor == null) continue;     // Se indica que continue para que no rompa el proceso en caso de que no obtenga ningun RFC.
-
-                String nombreProveedor = getEmisorName(doc);                    // Se obtiene el nombre del proveedor para crear su carpeta.
-                if (nombreProveedor == null) continue;
-
-                writeRfcProveedorInTxt(rfc_proveedor);                          // Se agrega el RFC del proveedor en los registros del archivo de texto.
-                createNewProveedorDirectory(nombreProveedor);                   // Se crea la carpeta con nombre del proveedor.
-                copyXmlToDirectory(nombreProveedor, nombreArchivoXml);          // Se copia el XML al directorio correspondiente.
-                copyPdfToDirectory(nombreProveedor, nombreArchivoPdf);          // Se copia el PDF al directorio correspondiente.
+                processXmlFile(xml);
             }
+
+            // Se queda vigilando la carpeta para procesar los archivos nuevos.
+            watchXmlDirectory();
         } catch (Exception e) {
             e.printStackTrace();
         }
