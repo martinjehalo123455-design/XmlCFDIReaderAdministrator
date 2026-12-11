@@ -15,7 +15,12 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.w3c.dom.Document;
@@ -38,6 +43,27 @@ public class LeerXML {
 
     private static final int MAX_REINTENTOS_XML = 3;
     private static final int SEGUNDOS_ENTRE_REINTENTOS = 5;
+
+    // Hilo aparte para esperar a que el PDF termine de copiarse mientras el hilo principal espera al XML.
+    // Es un hilo virtual, así que no impide que el programa termine.
+    private static final ExecutorService HILO_ESPERA_PDF = Executors.newSingleThreadExecutor(Thread.ofVirtual().factory());
+
+    // Resultado de procesar un XML. Lo usa la ventana para llenar la tabla de facturas.
+    public record ResultadoXml(String archivo, String rfc, String proveedor, String estadoXml, String estadoPdf) {}
+
+    // Recibe el resultado de cada XML procesado. Por defecto no hace nada (modo consola).
+    private static Consumer<ResultadoXml> RESULTADO_LISTENER = resultado -> {};
+
+    public static void setResultadoListener(Consumer<ResultadoXml> listener) { RESULTADO_LISTENER = listener; }
+
+    public static String getRutaDirArchivosXml() { return RUTA_DIR_ARCHIVOS_XML; }
+    public static String getRutaDirProveedores() { return RUTA_DIR_PROVEEDORES; }
+
+    // Cambian las carpetas (se usan desde la ventana). Se asegura de que la ruta termine en "/" porque el resto del código concatena nombres de archivo.
+    public static void setRutaDirArchivosXml(String ruta) { RUTA_DIR_ARCHIVOS_XML = withTrailingSlash(ruta); }
+    public static void setRutaDirProveedores(String ruta) { RUTA_DIR_PROVEEDORES = withTrailingSlash(ruta); }
+
+    private static String withTrailingSlash(String ruta) { return ruta.endsWith("/") ? ruta : ruta + "/"; }
 
     // Guarda el RFC de un proveedor en un arreglo global
     private static void createNewProveedorDirectory(String nombreProveedor) {
@@ -177,7 +203,8 @@ public class LeerXML {
         return nombreArchivoPdf;
     }
 
-    private static void copyXmlToDirectory(String nombreProveedor, String nombreArchivoXml) {
+    // Copia el XML a la carpeta del proveedor y devuelve cómo terminó (para la tabla de la ventana).
+    private static String copyXmlToDirectory(String nombreProveedor, String nombreArchivoXml) {
         try {
             // 1. Definir rutas de origen y destino
             Path origenXml = Paths.get(RUTA_DIR_ARCHIVOS_XML + nombreArchivoXml);
@@ -186,18 +213,23 @@ public class LeerXML {
             // 2. Copiar el archivo, si existe no lo copia y lanza error.
             if (Files.exists(destinoXml)) {
                 System.out.println("El archivo ya se encuentra dentro del directorio: " + nombreArchivoXml);
+                return "Ya existía";
             } else if (!Files.exists(origenXml)) {
                 System.out.println("No se encontró el archivo: " + nombreArchivoXml);
+                return "No encontrado";
             } else {
                 Files.copy(origenXml, destinoXml);
                 System.out.println("Se copió el XML exitosamente: " + nombreArchivoXml);
+                return "Copiado";
             }
         } catch (IOException e) {
             System.err.println("Error al copiar: " + e.getMessage());
+            return "Error al copiar";
         }
     }
 
-    private static void copyPdfToDirectory(String nombreProveedor, String nombreArchivoXml) {
+    // Copia el PDF a la carpeta del proveedor y devuelve cómo terminó (para la tabla de la ventana).
+    private static String copyPdfToDirectory(String nombreProveedor, String nombreArchivoXml) {
         try {
             // 1. Se quita la extensión .xml y se remplaza por .pdf
             String nombreArchivoPdf = nombreArchivoXml.replaceAll("(?i)\\.xml$", ".pdf");   // factura.xml -> factura.pdf
@@ -208,16 +240,20 @@ public class LeerXML {
 
             if (Files.exists(destinoPdf)) {
                 System.out.println("El archivo ya existe dentro del directorio: " + nombreArchivoPdf);
+                return "Ya existía";
             }
             else if (!Files.exists(origenPdf)) {
                 System.out.println("No se encontró el archivo: " + nombreArchivoPdf);
+                return "No encontrado";
             } else {
                 // 3. Copiar el archivo, si existe no lo copia y lanza error.
                 Files.copy(origenPdf, destinoPdf);
                 System.out.println("Se copió el PDF exitosamente: " + nombreArchivoPdf);
+                return "Copiado";
             }
         } catch (IOException e) {
             System.err.println("Error al copiar: " + e.getMessage());
+            return "Error al copiar";
         }
     }
 
@@ -238,18 +274,28 @@ public class LeerXML {
 
         // Se lee el xml para obtener el RFC y el nombre del proveedor.
         Document doc = getLectorXmlDocument(xml);                           // Se obtiene el documento xml con la configuración listo para leerse.
-        if (doc == null) return false;                                      // Si no se obtiene ningun archivo es porque el xml está roto o incompleto, en este caso se sale para que no rompa el proceso.
+        if (doc == null) {                                                  // Si no se obtiene ningun archivo es porque el xml está roto o incompleto, en este caso se sale para que no rompa el proceso.
+            RESULTADO_LISTENER.accept(new ResultadoXml(nombreArchivoXml, "", "", "No se pudo leer", ""));
+            return false;
+        }
 
         String rfc_proveedor = getEmisorRfc(doc);                           // Se obtiene el RFC del proveedor en el xml para verificar si existe.
-        if (rfc_proveedor == null) return true;                             // Se sale para que no rompa el proceso en caso de que no obtenga ningun RFC.
+        if (rfc_proveedor == null) {                                        // Se sale para que no rompa el proceso en caso de que no obtenga ningun RFC.
+            RESULTADO_LISTENER.accept(new ResultadoXml(nombreArchivoXml, "", "", "Sin RFC de emisor", ""));
+            return true;
+        }
 
         String nombreProveedor = getEmisorName(doc);                        // Se obtiene el nombre del proveedor para crear su carpeta.
-        if (nombreProveedor == null) return true;
+        if (nombreProveedor == null) {
+            RESULTADO_LISTENER.accept(new ResultadoXml(nombreArchivoXml, rfc_proveedor, "", "Sin nombre de emisor", ""));
+            return true;
+        }
 
         writeRfcProveedorInTxt(rfc_proveedor);                              // Se agrega el RFC del proveedor en los registros del archivo de texto.
         createNewProveedorDirectory(nombreProveedor);                       // Se crea la carpeta con nombre del proveedor.
-        copyXmlToDirectory(nombreProveedor, nombreArchivoXml);              // Se copia el XML al directorio correspondiente.
-        copyPdfToDirectory(nombreProveedor, nombreArchivoPdf);              // Se copia el PDF al directorio correspondiente.
+        String estadoXml = copyXmlToDirectory(nombreProveedor, nombreArchivoXml);   // Se copia el XML al directorio correspondiente.
+        String estadoPdf = copyPdfToDirectory(nombreProveedor, nombreArchivoPdf);   // Se copia el PDF al directorio correspondiente.
+        RESULTADO_LISTENER.accept(new ResultadoXml(nombreArchivoXml, rfc_proveedor, nombreProveedor, estadoXml, estadoPdf));
         return true;
     }
 
@@ -279,7 +325,7 @@ public class LeerXML {
     }
 
     // Vigila la carpeta de XML y procesa cada archivo nuevo que se agregue.
-    private static void watchXmlDirectory(WatchService watcher) throws InterruptedException {
+    private static void watchXmlDirectory(WatchService watcher) throws InterruptedException, ExecutionException {
         Path directorio = Paths.get(RUTA_DIR_ARCHIVOS_XML);
         System.out.println("Vigilando la carpeta: " + RUTA_DIR_ARCHIVOS_XML);
 
@@ -313,12 +359,24 @@ public class LeerXML {
                 }
 
                 // Se espera a que el XML y su PDF terminen de copiarse antes de leerlos o copiarlos.
-                if (!waitUntilFileIsComplete(xml)) {
+                // La espera del PDF corre en otro hilo mientras este hilo espera al XML, así ambas esperas ocurren al mismo tiempo.
+                File pdf = directorio.resolve(getNamePdfFile(xml)).toFile();
+                Future<Boolean> esperaPdf = pdf.isFile()
+                        ? HILO_ESPERA_PDF.submit(() -> waitUntilFileIsComplete(pdf))
+                        : null;
+
+                boolean xmlCompleto;
+                try {
+                    xmlCompleto = waitUntilFileIsComplete(xml);
+                    if (xmlCompleto && esperaPdf != null) esperaPdf.get();  // Se espera a que el otro hilo termine con el PDF.
+                } finally {
+                    // Si el XML no terminó o se pidió detener, se detiene la espera del PDF. Si ya terminó, no hace nada.
+                    if (esperaPdf != null) esperaPdf.cancel(true);
+                }
+                if (!xmlCompleto) {
                     System.out.println("El archivo no terminó de copiarse a tiempo: " + nombreXml);
                     continue;
                 }
-                File pdf = directorio.resolve(getNamePdfFile(xml)).toFile();
-                if (pdf.isFile()) waitUntilFileIsComplete(pdf);
 
                 if (processXmlFile(xml)) {
                     intentosXmlFallidos.remove(nombreXml);
@@ -344,48 +402,56 @@ public class LeerXML {
     public static void main(String[] args) {
 
         try {
-            // VALIDACIÓN DE RUTAS Y CARPETAS
-            // Se verifica que la ruta de la carpeta que contiene los XML exista o sea correcta.
-            if (!pathExist(RUTA_DIR_ARCHIVOS_XML)) {
-                System.out.print("No se encuentra el directorio: " + RUTA_DIR_ARCHIVOS_XML);
-                return;
-            }
-
-            // Se verifica que la ruta del archivo de texto de los registros de RFC sea correcta o que exista.
-            if (!pathExist(RUTA_RFCS_PROVEEDORES_TXT)) {
-                System.out.println("No se encuentra el directorio: " + RUTA_RFCS_PROVEEDORES_TXT);
-                createTxtFileRFCs();
-            }
-
-            // Se empieza a vigilar la carpeta antes de leerla para no perder archivos que lleguen mientras se procesan los existentes.
-            try (WatchService watcher = createXmlDirectoryWatcher()) {
-                // VALIDACIÓN, ARRANCA EL PROGRAMA POR PRIMERA VEZ.
-                // Carga todos los archivos XML de la carpeta RUTA_DIR_ARCHIVOS_XML en arreglo global ARCHIVOSXML.
-                ARCHIVOSXML = getXmlFilesFromDirectory();
-                if (ARCHIVOSXML == null) {
-                    System.out.println("Arreglo de registros de xml vacío. No hay XML en carpeta o la carpeta especificada no existe.");
-                    return;
-                }
-
-                // Carga todos los nombres de los archivos XML de la carpeta RUTA_DIR_ARCHIVOS_XML en el HASH global NOMBRES_ARCHIVOS_XML_HASH.
-                if (NOMBRES_ARCHIVOS_XML_HASH == null){
-                    System.out.println("HASH de registros de nombres de archivos xml vacío. No hay registros de archivos.");
-                }
-
-                // Carga los XML del archivo de texto RUTA_RFCS_TXT en el Hash global RFCS_PROVEEDORES_HASH.
-                loadRfcsProveedoresInHash();
-
-                // COMIENZA PROCESO PRINCIPAL.
-                // Hace el recorrido por cada archivo XML del arreglo global ARCHIVOSXML.
-                for (File xml : ARCHIVOSXML) {
-                    processXmlFile(xml);
-                }
-
-                // Se queda vigilando la carpeta para procesar los archivos nuevos.
-                watchXmlDirectory(watcher);
-            }
+            processAndWatch();
+        } catch (IllegalStateException e) {
+            System.out.println(e.getMessage());
         } catch (Exception e) {
             e.printStackTrace();
+        }
+    }
+
+    // Procesa los XML que ya están en la carpeta y después se queda vigilándola.
+    // Lo usan main (consola) y la ventana. Para detenerlo se interrumpe el hilo que lo ejecuta (lanza InterruptedException).
+    // Lanza IllegalStateException si la carpeta de XML no existe.
+    public static void processAndWatch() throws IOException, InterruptedException, ExecutionException {
+        // VALIDACIÓN DE RUTAS Y CARPETAS
+        // Se verifica que la ruta de la carpeta que contiene los XML exista o sea correcta.
+        if (!pathExist(RUTA_DIR_ARCHIVOS_XML)) {
+            throw new IllegalStateException("No se encuentra el directorio: " + RUTA_DIR_ARCHIVOS_XML);
+        }
+
+        // Se verifica que la ruta del archivo de texto de los registros de RFC sea correcta o que exista.
+        if (!pathExist(RUTA_RFCS_PROVEEDORES_TXT)) {
+            System.out.println("No se encuentra el directorio: " + RUTA_RFCS_PROVEEDORES_TXT);
+            createTxtFileRFCs();
+        }
+
+        // Se empieza a vigilar la carpeta antes de leerla para no perder archivos que lleguen mientras se procesan los existentes.
+        try (WatchService watcher = createXmlDirectoryWatcher()) {
+            // VALIDACIÓN, ARRANCA EL PROGRAMA POR PRIMERA VEZ.
+            // Carga todos los archivos XML de la carpeta RUTA_DIR_ARCHIVOS_XML en arreglo global ARCHIVOSXML.
+            ARCHIVOSXML = getXmlFilesFromDirectory();
+            if (ARCHIVOSXML == null) {
+                throw new IllegalStateException("Arreglo de registros de xml vacío. No hay XML en carpeta o la carpeta especificada no existe.");
+            }
+
+            // Carga todos los nombres de los archivos XML de la carpeta RUTA_DIR_ARCHIVOS_XML en el HASH global NOMBRES_ARCHIVOS_XML_HASH.
+            if (NOMBRES_ARCHIVOS_XML_HASH == null){
+                System.out.println("HASH de registros de nombres de archivos xml vacío. No hay registros de archivos.");
+            }
+
+            // Carga los XML del archivo de texto RUTA_RFCS_TXT en el Hash global RFCS_PROVEEDORES_HASH.
+            loadRfcsProveedoresInHash();
+
+            // COMIENZA PROCESO PRINCIPAL.
+            // Hace el recorrido por cada archivo XML del arreglo global ARCHIVOSXML.
+            for (File xml : ARCHIVOSXML) {
+                if (Thread.currentThread().isInterrupted()) throw new InterruptedException();   // Se pidió detener (botón Detener de la ventana).
+                processXmlFile(xml);
+            }
+
+            // Se queda vigilando la carpeta para procesar los archivos nuevos.
+            watchXmlDirectory(watcher);
         }
     }
 }
